@@ -63,47 +63,33 @@ for i in range(0, len(conversion_list)):
         else:
             continue
 
+max_item = len(conversion_dict)
+item = 1
 
-iterations = 0
-
-while True:
-    keys_to_remove = []
-    for from_conversion in conversion_dict:
-        print(f"\rConverting {len(list_of_subprocesses)} files...", end="")
-        iterations += 1
-        if len(list_of_subprocesses) < sub_limit:
-            list_of_subprocesses.append(subprocess.Popen(["ffmpeg", '-y', "-i", from_conversion, # Convert the video inputted...
-                                                          "-vf", "scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2", # ... scaling it down to 320x240, letterboxxing it if needed...
-                                                          "-f", "amv", # ... and saving the output file as an amv...
-                                                          "-r", "30", # ... with 30fps... 
-                                                          "-ac", "1", # ... in mono...
-                                                          "-ar", "22050", # ... at 22050 hz...
-                                                          "-block_size", "735", # ... block size 735...
-                                                          '-acodec', 'adpcm_ima_amv', # ... in the adpcv_ima_amv audio format...
-                                                          conversion_dict[from_conversion]], # ... in the output location.
-                                                          stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)) # also make ffmpeg shut.
-            keys_to_remove.append(from_conversion)
-        list_to_remove = []
-        for i in range(0, len(list_of_subprocesses)):
-            status = list_of_subprocesses[i].poll()
-            if status is None:
-                pass
-            elif status == 0:
-                print("\nCONVERSION DONE!", list_of_subprocesses[i].args[3])
-                list_to_remove.append(i)
-            elif status != 0:
-                print("ERROR!")
-                raise Exception("Conversion error")
-        for item in list_to_remove:
-            try:
-                list_of_subprocesses.pop(item)
-            except IndexError as e:
-                print("Index error, won't harm anything. We can repoll and delete it again.") 
-        time.sleep(0.1) # delay to prevent cpu explosion
-    for key in keys_to_remove:
-        conversion_dict.pop(key)
-                
-    if ( len(conversion_list) == 0 ) and ( len(list_of_subprocesses) == 0 ):
-        break
-
+for from_conversion in conversion_dict:
+    print("Converting", from_conversion, f"({item}/{max_item}, {(item/max_item)*100:.2f}%)")
+    convert_sub = subprocess.Popen(["ffmpeg", '-y', "-i", from_conversion, # Convert the video inputted...
+                                   "-vf", "scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2", # ... scaling it down to 320x240, letterboxxing it if needed...
+                                   "-f", "amv", # ... and saving the output file as an amv...
+                                   "-r", "30", # ... with 30fps... 
+                                   "-ac", "1", # ... in mono...
+                                   "-ar", "22050", # ... at 22050 hz...
+                                   "-block_size", "735", # ... block size 735...
+                                   '-acodec', 'adpcm_ima_amv', # ... in the adpcv_ima_amv audio format...
+                                   conversion_dict[from_conversion]],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT) # In the output location.
+    
+    while True:
+        status = convert_sub.poll()
+        if status is None:
+            pass
+        elif status == 0:
+            print("CONVERSION DONE!\n")
+            item += 1
+            break
+        elif status != 0:
+            print("ERROR!")
+            raise Exception("Conversion error")
+        time.sleep(0.1)
+        
 print("\nDone converting!")
